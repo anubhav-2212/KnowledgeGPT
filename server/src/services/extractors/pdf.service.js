@@ -4,8 +4,8 @@ import { PDFParse } from "pdf-parse";
 export const extractPdfText = async (filePath) => {
   let parser;
   try {
-    // Read PDF file as buffer
-    const pdfBuffer = fs.readFileSync(filePath);
+    // Read PDF file asynchronously to avoid blocking the Node.js event loop
+    const pdfBuffer = await fs.promises.readFile(filePath);
 
     // Extract text and metadata using the modern pdf-parse API
     parser = new PDFParse({ data: pdfBuffer });

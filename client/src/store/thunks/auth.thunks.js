@@ -71,7 +71,7 @@ export const fetchCurrentUser = createAsyncThunk(
             const response = await Promise.race([getCurrentUser(), timeoutPromise]);
 
             return response.data.data;
-        } catch (error) {
+        } catch {
             return rejectWithValue(null);
         }
     }

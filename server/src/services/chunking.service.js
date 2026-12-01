@@ -2,7 +2,7 @@ import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 
 export const createChunks = async (
   text,
-  chunkSize = 100,
+  chunkSize = 1000,
   chunkOverlap = 150
 ) => {
   const splitter = new RecursiveCharacterTextSplitter({

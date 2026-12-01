@@ -4,6 +4,33 @@ import { embedText } from "./embedding.service.js";
 import { upsertVectors, ensureCollection } from "./qdrant.service.js";
 import crypto from "crypto";
 
+const EMBEDDING_CONCURRENCY = Number(process.env.EMBEDDING_CONCURRENCY) || 3;
+const BATCH_DELAY_MS = 100;
+
+/**
+ * Map an array in fixed-size concurrent batches with inter-batch pacing
+ * so large documents finish faster while staying within API rate limits.
+ */
+export const mapWithConcurrency = async (items, concurrency, fn, delayMs = 0) => {
+    const results = new Array(items.length);
+    for (let start = 0; start < items.length; start += concurrency) {
+        const end = Math.min(start + concurrency, items.length);
+        const batchPromises = [];
+        for (let i = start; i < end; i++) {
+            batchPromises.push(
+                Promise.resolve(fn(items[i], i)).then((res) => {
+                    results[i] = res;
+                })
+            );
+        }
+        await Promise.all(batchPromises);
+        if (delayMs > 0 && end < items.length) {
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+    }
+    return results;
+};
+
 export const processDocument = async (sourceId) => {
     // Find the source
     const source = await Source.findById(sourceId);
@@ -29,34 +56,35 @@ export const processDocument = async (sourceId) => {
             return { skipped: true, reason: "No chunks found" };
         }
 
-        // Generate embedding for each chunk
-        const vectors = [];
-        console.log(`[Worker] Generating embeddings for ${chunks.length} chunks of "${source.sourceName || source._id}"...`);
-        for (let i = 0; i < chunks.length; i++) {
-            const chunk = chunks[i];
-            const embeddingVector = await embedText(chunk.content);
-            vectors.push({
-                id: crypto.randomUUID(),
-                vector: embeddingVector,
-                payload: {
-                    chunkID: chunk._id.toString(),
-                    sourceId: source._id.toString(),
-                    knowledgeBaseId: source.knowledgeBaseId.toString(),
-                    userId: source.userId.toString(),
-                    chunkIndex: chunk.chunkIndex,
-                    content: chunk.content,
-                    sourceType: source.sourceType,
-                    sourceName: source.sourceName,
-                },
-            });
-
-            if ((i + 1) % 10 === 0 || i + 1 === chunks.length) {
-                console.log(`[Worker] Embedded ${i + 1}/${chunks.length} chunks (${Math.round(((i + 1) / chunks.length) * 100)}%)`);
-            }
-
-            // Small throttle (150ms) to stay within API rate limits
-            await new Promise((resolve) => setTimeout(resolve, 150));
-        }
+        // Generate embeddings in bounded-concurrency batches while preserving order
+        console.log(`[Worker] Generating embeddings for ${chunks.length} chunks of "${source.sourceName || source._id}" (concurrency=${EMBEDDING_CONCURRENCY})...`);
+        let completed = 0;
+        const vectors = await mapWithConcurrency(
+            chunks,
+            EMBEDDING_CONCURRENCY,
+            async (chunk) => {
+                const embeddingVector = await embedText(chunk.content);
+                completed += 1;
+                if (completed % 10 === 0 || completed === chunks.length) {
+                    console.log(`[Worker] Embedded ${completed}/${chunks.length} chunks (${Math.round((completed / chunks.length) * 100)}%)`);
+                }
+                return {
+                    id: crypto.randomUUID(),
+                    vector: embeddingVector,
+                    payload: {
+                        chunkID: chunk._id.toString(),
+                        sourceId: source._id.toString(),
+                        knowledgeBaseId: source.knowledgeBaseId.toString(),
+                        userId: source.userId.toString(),
+                        chunkIndex: chunk.chunkIndex,
+                        content: chunk.content,
+                        sourceType: source.sourceType,
+                        sourceName: source.sourceName,
+                    },
+                };
+            },
+            BATCH_DELAY_MS
+        );
 
         // Ensure collection exists in Qdrant
         const vectorSize = vectors[0].vector.length;

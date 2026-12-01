@@ -2,8 +2,14 @@ import {qdrant} from "../utils/qdrant.js";
 import "dotenv/config";
 
 const COLLECTION_NAME = process.env.QDRANT_COLLECTION_NAME;
+// Cache verified collections per process to avoid extra collectionExists round-trips on every query
+const verifiedCollections = new Set();
 
 export const ensureCollection = async (vectorSize) => {
+    if (verifiedCollections.has(COLLECTION_NAME)) {
+        return;
+    }
+
     const exists = await qdrant.collectionExists(COLLECTION_NAME);
 
     if (!exists.exists) {
@@ -26,6 +32,8 @@ export const ensureCollection = async (vectorSize) => {
     } catch {
         // Index already exists or supported
     }
+
+    verifiedCollections.add(COLLECTION_NAME);
 };
 
 export const upsertVectors = async (vectors) => {
@@ -37,9 +45,12 @@ export const upsertVectors = async (vectors) => {
 
 export const searchVectors = async (queryVector, knowledgeBaseId, limit = 5) => {
     try {
-        const exists = await qdrant.collectionExists(COLLECTION_NAME);
-        if (!exists.exists) {
-            return [];
+        if (!verifiedCollections.has(COLLECTION_NAME)) {
+            const exists = await qdrant.collectionExists(COLLECTION_NAME);
+            if (!exists.exists) {
+                return [];
+            }
+            verifiedCollections.add(COLLECTION_NAME);
         }
 
         const res = await qdrant.query(COLLECTION_NAME, {
@@ -59,6 +70,10 @@ export const searchVectors = async (queryVector, knowledgeBaseId, limit = 5) => 
         });
         return res.points || [];
     } catch (error) {
+        if (error?.status === 404 || error?.message?.toLowerCase().includes("not found")) {
+            verifiedCollections.delete(COLLECTION_NAME);
+            return [];
+        }
         console.error("searchVectors error:", error.message);
         return [];
     }

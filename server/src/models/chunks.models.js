@@ -35,4 +35,7 @@ const chunkSchema = new mongoose.Schema(
   }
 );
 
+chunkSchema.index({ sourceId: 1, chunkIndex: 1 });
+chunkSchema.index({ knowledgeBaseId: 1 });
+
 export const Chunk = mongoose.model("Chunk", chunkSchema);

@@ -77,6 +77,9 @@ const sourceSchema = new mongoose.Schema(
   }
 );
 
+sourceSchema.index({ knowledgeBaseId: 1, createdAt: -1 });
+sourceSchema.index({ userId: 1 });
+
 const Source = mongoose.model(
   "Source",
   sourceSchema

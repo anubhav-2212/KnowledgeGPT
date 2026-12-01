@@ -223,12 +223,14 @@ export const uploadPdfSource = async (req, res) => {
       message: 'PDF upload failed',
     });
   } finally {
-    // Delete the temporary file from the disk to prevent space leaks
-    if (file && file.path && fs.existsSync(file.path)) {
+    // Delete the temporary file asynchronously to avoid blocking the event loop
+    if (file?.path) {
       try {
-        fs.unlinkSync(file.path);
+        await fs.promises.unlink(file.path);
       } catch (err) {
-        console.error('Failed to delete temporary upload file:', err);
+        if (err.code !== 'ENOENT') {
+          console.error('Failed to delete temporary upload file:', err);
+        }
       }
     }
   }
@@ -238,9 +240,11 @@ export const getSourcesByKnowledgeBase = async (req, res) => {
   try {
     const { knowledgeBaseId } = req.params;
 
-    const sources = await Source.find({ knowledgeBaseId }).sort({
-      createdAt: -1,
-    });
+    // Exclude large raw extractedText payloads and skip Mongoose hydration for faster listing
+    const sources = await Source.find({ knowledgeBaseId })
+      .select('-extractedText')
+      .sort({ createdAt: -1 })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -268,6 +272,7 @@ export const deleteSource = async (req, res) => {
     }
 
     await Source.findByIdAndDelete(sourceId);
+    await Chunk.deleteMany({ sourceId });
 
     await KnowledgeBase.findByIdAndUpdate(source.knowledgeBaseId, {
       $inc: { totalSources: -1 },

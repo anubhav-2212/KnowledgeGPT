@@ -23,3 +23,6 @@ export const getCurrentUser = () => {
 export const getUserProfile = () => {
     return api.get("/auth/profile");
 };
+export const googleLoginUser = (credential) => {
+    return api.post("/auth/google", { credential });
+};

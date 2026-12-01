@@ -1,31 +1,37 @@
-import React from "react";
+import React, { memo, useMemo } from "react";
 
-export default function MarkdownRenderer({ content = "" }) {
-    if (!content) return null;
+const MarkdownRenderer = memo(function MarkdownRenderer({ content = "" }) {
+    // Memoize block parsing so completed chat messages skip regex re-parsing during SSE streaming
+    const elements = useMemo(() => {
+        if (!content) return [];
 
-    // Split text into blocks (code blocks vs regular text)
-    const codeBlockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
-    const elements = [];
-    let lastIndex = 0;
-    let match;
+        const codeBlockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+        const parsed = [];
+        let lastIndex = 0;
+        let match;
 
-    while ((match = codeBlockRegex.exec(content)) !== null) {
-        const textBefore = content.substring(lastIndex, match.index);
-        if (textBefore) {
-            elements.push({ type: "text", content: textBefore });
+        while ((match = codeBlockRegex.exec(content)) !== null) {
+            const textBefore = content.substring(lastIndex, match.index);
+            if (textBefore) {
+                parsed.push({ type: "text", content: textBefore });
+            }
+            parsed.push({
+                type: "code",
+                lang: match[1] || "text",
+                content: match[2],
+            });
+            lastIndex = match.index + match[0].length;
         }
-        elements.push({
-            type: "code",
-            lang: match[1] || "text",
-            content: match[2],
-        });
-        lastIndex = match.index + match[0].length;
-    }
 
-    const textAfter = content.substring(lastIndex);
-    if (textAfter) {
-        elements.push({ type: "text", content: textAfter });
-    }
+        const textAfter = content.substring(lastIndex);
+        if (textAfter) {
+            parsed.push({ type: "text", content: textAfter });
+        }
+
+        return parsed;
+    }, [content]);
+
+    if (!content) return null;
 
     // Format inline markdown (bold, italic, inline code)
     const formatInline = (text) => {
@@ -150,4 +156,6 @@ export default function MarkdownRenderer({ content = "" }) {
             })}
         </div>
     );
-}
+});
+
+export default MarkdownRenderer;

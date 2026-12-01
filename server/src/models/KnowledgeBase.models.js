@@ -25,6 +25,8 @@ const knowledgeBaseSchema = new mongoose.Schema({
   timestamps: true
 });
 
+knowledgeBaseSchema.index({ userId: 1, createdAt: -1 });
+
 export const KnowledgeBase =
   mongoose.model(
     "KnowledgeBase",

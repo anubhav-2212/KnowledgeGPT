@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+
 import { useDispatch, useSelector } from "react-redux";
 import {
     Eye,
@@ -366,13 +367,26 @@ console.log("IS LOGIN FULFILLED:", login.fulfilled.match(result));
             <div className="flex w-full justify-center">
                 <GoogleLogin
                     onSuccess={async (credentialResponse) => {
-                        if (credentialResponse.credential) {
-                            const res = await dispatch(
-                                googleLogin(credentialResponse.credential)
+                        setValidationError("");
+
+                        if (!credentialResponse.credential) {
+                            setValidationError(
+                                "Google did not return an authentication credential."
                             );
-                            if (googleLogin.fulfilled.match(res)) {
-                                navigate("/");
-                            }
+                            return;
+                        }
+
+                        const result = await dispatch(
+                            googleLogin(credentialResponse.credential)
+                        );
+
+                        if (googleLogin.fulfilled.match(result)) {
+                            navigate("/");
+                        } else {
+                            setValidationError(
+                                result.payload ||
+                                "Google sign-in failed. Please try again."
+                            );
                         }
                     }}
                     onError={() => {
@@ -384,7 +398,7 @@ console.log("IS LOGIN FULFILLED:", login.fulfilled.match(result));
                     size="large"
                     shape="rectangular"
                     text="continue_with"
-                    width="100%"
+                    width="380"
                 />
             </div>
 

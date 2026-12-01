@@ -1,15 +1,22 @@
-import React, { useEffect } from "react";
+import React, { Suspense, lazy, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
+import { Loader2 } from "lucide-react";
 import { fetchCurrentUser } from "./store/thunks/auth.thunks";
 import { ProtectedRoute, PublicRoute } from "./components/auth/ProtectedRoute";
 
-// Pages
-import Home from "./pages/Home";
-import KnowledgeBase from "./pages/KnowledgeBase";
-import KnowledgeBaseDetails from "./pages/KnowledgeBaseDetails";
-import Chat from "./pages/Chat";
-import AuthPage from "./pages/AuthPage";
+// Route-level code splitting so users only download the active page chunk
+const Home = lazy(() => import("./pages/Home"));
+const KnowledgeBase = lazy(() => import("./pages/KnowledgeBase"));
+const KnowledgeBaseDetails = lazy(() => import("./pages/KnowledgeBaseDetails"));
+const Chat = lazy(() => import("./pages/Chat"));
+const AuthPage = lazy(() => import("./pages/AuthPage"));
+
+const PageLoader = () => (
+    <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
+        <Loader2 className="w-7 h-7 animate-spin text-[#3B82C4]" />
+    </div>
+);
 
 const App = () => {
     const dispatch = useDispatch();
@@ -19,7 +26,8 @@ const App = () => {
     }, [dispatch]);
 
     return (
-        <Routes>
+        <Suspense fallback={<PageLoader />}>
+            <Routes>
             {/* -------------------------------- */}
             {/* Authentication (Public Only) */}
             {/* -------------------------------- */}
@@ -81,6 +89,7 @@ const App = () => {
             {/* -------------------------------- */}
             <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
     );
 };
 
