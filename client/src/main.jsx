@@ -4,20 +4,31 @@ import { BrowserRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { GoogleOAuthProvider } from '@react-oauth/google'
 import { store } from './store/store'
+import { setUnauthenticated } from './store/slices/authSlice'
+import { setUnauthorizedHandler } from './api/axios'
 import './index.css'
 import App from './App.jsx'
 
-const GOOGLE_CLIENT_ID =
-  import.meta.env.VITE_GOOGLE_CLIENT_ID
+setUnauthorizedHandler(() => {
+  store.dispatch(setUnauthenticated())
+})
 
-createRoot(document.getElementById('root')).render(
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || ''
+
+const appTree = (
   <StrictMode>
     <Provider store={store}>
-      <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </GoogleOAuthProvider>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
     </Provider>
-  </StrictMode>,
+  </StrictMode>
+)
+
+createRoot(document.getElementById('root')).render(
+  GOOGLE_CLIENT_ID ? (
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{appTree}</GoogleOAuthProvider>
+  ) : (
+    appTree
+  ),
 )

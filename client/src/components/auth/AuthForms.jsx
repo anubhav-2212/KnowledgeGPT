@@ -114,15 +114,13 @@ const AuthForms = () => {
                 })
             );
         }
-        console.log("AUTH RESULT:", result);
-console.log("IS LOGIN FULFILLED:", login.fulfilled.match(result));
         // If login or register is successful, navigate to home
-           if (
-        login.fulfilled.match(result) ||
-        register.fulfilled.match(result)
-    ) {
-        navigate("/");
-    }
+        if (
+            login.fulfilled.match(result) ||
+            register.fulfilled.match(result)
+        ) {
+            navigate("/");
+        }
     };
 
     // --------------------------------------------------
@@ -347,60 +345,60 @@ console.log("IS LOGIN FULFILLED:", login.fulfilled.match(result));
             </form>
 
             {/* ------------------------------------------ */}
-            {/* Divider */}
+            {/* Google Sign-In Section */}
             {/* ------------------------------------------ */}
 
-            <div className="my-6 flex items-center gap-3">
-                <div className="h-px flex-1 bg-[#e6eaf0]" />
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                <>
+                    <div className="my-6 flex items-center gap-3">
+                        <div className="h-px flex-1 bg-[#e6eaf0]" />
 
-                <span className="text-[12px] text-[#9aa5b1]">
-                    OR
-                </span>
+                        <span className="text-[12px] text-[#9aa5b1]">
+                            OR
+                        </span>
 
-                <div className="h-px flex-1 bg-[#e6eaf0]" />
-            </div>
+                        <div className="h-px flex-1 bg-[#e6eaf0]" />
+                    </div>
 
-            {/* ------------------------------------------ */}
-            {/* Google Button */}
-            {/* ------------------------------------------ */}
+                    <div className="flex w-full justify-center">
+                        <GoogleLogin
+                        onSuccess={async (credentialResponse) => {
+                            setValidationError("");
 
-            <div className="flex w-full justify-center">
-                <GoogleLogin
-                    onSuccess={async (credentialResponse) => {
-                        setValidationError("");
+                            if (!credentialResponse.credential) {
+                                setValidationError(
+                                    "Google did not return an authentication credential."
+                                );
+                                return;
+                            }
 
-                        if (!credentialResponse.credential) {
-                            setValidationError(
-                                "Google did not return an authentication credential."
+                            const result = await dispatch(
+                                googleLogin(credentialResponse.credential)
                             );
-                            return;
-                        }
 
-                        const result = await dispatch(
-                            googleLogin(credentialResponse.credential)
-                        );
-
-                        if (googleLogin.fulfilled.match(result)) {
-                            navigate("/");
-                        } else {
+                            if (googleLogin.fulfilled.match(result)) {
+                                navigate("/");
+                            } else {
+                                setValidationError(
+                                    result.payload ||
+                                    "Google sign-in failed. Please try again."
+                                );
+                            }
+                        }}
+                        onError={() => {
                             setValidationError(
-                                result.payload ||
-                                "Google sign-in failed. Please try again."
+                                "Google authentication was cancelled or failed."
                             );
-                        }
-                    }}
-                    onError={() => {
-                        setValidationError(
-                            "Google authentication was cancelled or failed."
-                        );
-                    }}
-                    theme="outline"
-                    size="large"
-                    shape="rectangular"
-                    text="continue_with"
-                    width="380"
-                />
-            </div>
+                        }}
+                        theme="outline"
+                        size="large"
+                        shape="rectangular"
+                        text="continue_with"
+                        width="380"
+                    />
+                    </div>
+                </>
+            )}
 
             {/* ------------------------------------------ */}
             {/* Switch Login / Register */}

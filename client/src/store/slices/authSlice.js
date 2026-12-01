@@ -154,6 +154,9 @@ const authSlice = createSlice({
 
             .addCase(logout.rejected, (state, action) => {
                 state.isLoading = false;
+                state.user = null;
+                state.isAuthenticated = false;
+                state.isInitialized = true;
                 state.error = action.payload;
             });
     },

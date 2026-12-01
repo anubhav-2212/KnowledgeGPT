@@ -11,21 +11,25 @@ import chatRoutes from "./src/routes/chat.routes.js";
 
 const app = express();
 
+// Trust Render / reverse proxy headers so secure cookies and protocol detection work reliably
+app.set("trust proxy", 1);
+
 const PORT = process.env.PORT || 5000;
 
 // Middleware
 const allowedOrigins = [
     "http://localhost:5173",
-    process.env.CLIENT_URL,
+    process.env.CLIENT_URL?.replace(/\/+$/, ""),
 ].filter(Boolean);
 
 app.use(
     cors({
         origin: (origin, callback) => {
-            if (!origin || allowedOrigins.includes(origin) || allowedOrigins.some((o) => origin.startsWith(o))) {
+            const normalizedOrigin = origin?.replace(/\/+$/, "");
+            if (!origin || allowedOrigins.includes(normalizedOrigin)) {
                 return callback(null, true);
             }
-            return callback(null, true);
+            return callback(new Error(`Origin ${origin} not allowed by CORS`));
         },
         credentials: true,
     })

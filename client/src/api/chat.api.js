@@ -1,4 +1,5 @@
-import api from "./axios";
+import api, { notifyUnauthorized } from "./axios";
+import { getAuthToken } from "../utils/authStorage";
 
 export const sendChatQuery = (data) => {
     return api.post("/chat", data);
@@ -15,19 +16,28 @@ export const streamChatQuery = async ({
 }) => {
     const baseURL = import.meta.env.VITE_API_URL || "http://localhost:4000/api/v1";
     const endpoint = `${baseURL}/chat/stream`;
+    const token = getAuthToken();
 
     try {
+        const headers = {
+            "Content-Type": "application/json",
+        };
+        if (token) {
+            headers.Authorization = `Bearer ${token}`;
+        }
+
         const response = await fetch(endpoint, {
             method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
+            headers,
             credentials: "include",
             body: JSON.stringify({ knowledgeBaseId, question }),
             signal,
         });
 
         if (!response.ok) {
+            if (response.status === 401) {
+                notifyUnauthorized();
+            }
             const errData = await response.json().catch(() => ({}));
             const errMsg = errData.error || `Chat request failed with status: ${response.status}`;
             if (onError) onError(errMsg);

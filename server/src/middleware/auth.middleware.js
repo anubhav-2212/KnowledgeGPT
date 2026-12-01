@@ -1,19 +1,21 @@
-import jwt from 'jsonwebtoken';
-import BlacklistedToken from '../models/blacklistedToken.models.js';
+import BlacklistedToken from "../models/blacklistedToken.models.js";
+import { extractTokenFromRequest, verifyAuthToken } from "../utils/jwt.js";
 
 export const auth = async (req, res, next) => {
-  try {
-    const token = req.cookies.token;
-    if (!token) {
-      return res.status(401).json({ error: 'Access denied. No token provided.' });
+    try {
+        const token = extractTokenFromRequest(req);
+        if (!token) {
+            return res.status(401).json({ error: "Access denied. No token provided." });
+        }
+
+        if (await BlacklistedToken.exists({ token })) {
+            return res.status(401).json({ error: "Token has been revoked. Please log in again." });
+        }
+
+        const decoded = verifyAuthToken(token);
+        req.user = decoded;
+        next();
+    } catch {
+        return res.status(401).json({ error: "Invalid or expired token." });
     }
-    if(await BlacklistedToken.exists({token})) {
-      return res.status(401).json({ error: 'Access denied. No token provided.' });
-    }
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default_jwt_secret_dev');
-    req.user = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: 'Invalid or expired token.' });
-  }
 };

@@ -8,6 +8,7 @@ import {
     getUserProfile,
     logoutUser,
 } from "../../api/auth.api";
+import { clearAuthToken, setAuthToken } from "../../utils/authStorage";
 
 // Google Login
 export const googleLogin = createAsyncThunk(
@@ -15,6 +16,9 @@ export const googleLogin = createAsyncThunk(
     async (credential, { rejectWithValue }) => {
         try {
             const response = await googleLoginApi(credential);
+            if (response.data?.token) {
+                setAuthToken(response.data.token);
+            }
             return response.data.data;
         } catch (error) {
             return rejectWithValue(
@@ -31,8 +35,9 @@ export const login = createAsyncThunk(
     async (credentials, { rejectWithValue }) => {
         try {
             const response = await loginUser(credentials);
-            console.log(response);
-
+            if (response.data?.token) {
+                setAuthToken(response.data.token);
+            }
             return response.data.data;
         } catch (error) {
             return rejectWithValue(
@@ -49,7 +54,9 @@ export const register = createAsyncThunk(
     async (userData, { rejectWithValue }) => {
         try {
             const response = await registerUser(userData);
-
+            if (response.data?.token) {
+                setAuthToken(response.data.token);
+            }
             return response.data.data;
         } catch (error) {
             return rejectWithValue(
@@ -65,13 +72,16 @@ export const fetchCurrentUser = createAsyncThunk(
     "auth/fetchCurrentUser",
     async (_, { rejectWithValue }) => {
         try {
-            const timeoutPromise = new Promise((_, reject) =>
-                setTimeout(() => reject(new Error("Auth timeout")), 4000)
-            );
-            const response = await Promise.race([getCurrentUser(), timeoutPromise]);
-
+            const response = await getCurrentUser();
+            if (!response.data?.data) {
+                clearAuthToken();
+                return rejectWithValue(null);
+            }
             return response.data.data;
-        } catch {
+        } catch (error) {
+            if (error.response?.status === 401) {
+                clearAuthToken();
+            }
             return rejectWithValue(null);
         }
     }
@@ -83,7 +93,6 @@ export const getProfile = createAsyncThunk(
     async (_, { rejectWithValue }) => {
         try {
             const response = await getUserProfile();
-
             return response.data.data;
         } catch (error) {
             return rejectWithValue(
@@ -96,15 +105,14 @@ export const getProfile = createAsyncThunk(
 // Logout
 export const logout = createAsyncThunk(
     "auth/logout",
-    async (_, { rejectWithValue }) => {
+    async () => {
         try {
             await logoutUser();
-
-            return true;
-        } catch (error) {
-            return rejectWithValue(
-                error.response?.data?.error || "Logout failed."
-            );
+        } catch {
+            // Always clear local session token even if backend cookie is expired/unreachable
+        } finally {
+            clearAuthToken();
         }
+        return true;
     }
 );

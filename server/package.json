@@ -8,7 +8,8 @@
     "dev": "nodemon server.js",
     "worker": "nodemon src/workers/document-processing.worker.js",
     "worker:prod": "node src/workers/document-processing.worker.js",
-    "test:perf": "vitest run src/services/performance.test.js"
+    "test:perf": "vitest run src/services/performance.test.js",
+    "test:auth": "vitest run src/controllers/auth.test.js"
   },
   "dependencies": {
     "@google/genai": "^2.16.0",
