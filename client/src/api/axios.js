@@ -15,13 +15,22 @@ export const notifyUnauthorized = () => {
     }
 };
 
+const rawApiUrl = import.meta.env.VITE_API_URL;
+const normalizedBaseUrl = rawApiUrl ? rawApiUrl.replace(/\/+$/, "") : "";
+
+if (!normalizedBaseUrl) {
+    console.error(
+        "[Axios] VITE_API_URL is missing! API calls will hit the Vercel origin instead of your Render backend."
+    );
+}
+
 const Api = axios.create({
-    baseURL: import.meta.env.VITE_API_URL,
+    baseURL: normalizedBaseUrl,
     headers: {
         "Content-Type": "application/json",
     },
     withCredentials: true,
-    timeout: 20000,
+    timeout: 60000, // Allow up to 60s for Render free-tier cold starts
 });
 
 // Attach Bearer token alongside HttpOnly cookies so auth works even when third-party cookies are blocked
@@ -34,12 +43,23 @@ Api.interceptors.request.use((config) => {
     return config;
 });
 
-// Automatically clear expired sessions via Redux instead of forcing a full-page reload loop
+// Automatically clear expired sessions via Redux and log diagnostic error details
 Api.interceptors.response.use(
     (response) => response,
     (error) => {
-        if (error.response?.status === 401) {
-            const url = error.config?.url || "";
+        const status = error.response?.status;
+        const url = error.config?.url || "";
+
+        if (status !== 401 || !url.includes("/auth/me")) {
+            console.error("[API Error]", {
+                url: `${error.config?.baseURL || ""}${url}`,
+                status: status || "NETWORK_OR_CORS_ERROR",
+                code: error.code,
+                message: error.response?.data?.error || error.message,
+            });
+        }
+
+        if (status === 401) {
             const isPublicAuthAttempt =
                 url.includes("/auth/login") ||
                 url.includes("/auth/register") ||

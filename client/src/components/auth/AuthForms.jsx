@@ -36,6 +36,22 @@ const AuthForms = () => {
     const [showPassword, setShowPassword] = useState(false);
     const [validationError, setValidationError] = useState("");
 
+    // Log OAuth/API runtime config & pre-warm Render backend while user is on /auth
+    useEffect(() => {
+        const apiUrl = import.meta.env.VITE_API_URL || "";
+        const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
+        console.log("[AuthForms] Runtime config:", {
+            origin: window.location.origin,
+            apiUrl: apiUrl || "NOT SET",
+            hasGoogleClientId: Boolean(googleClientId),
+        });
+
+        if (apiUrl) {
+            const rootUrl = apiUrl.replace(/\/api\/v1\/?$/, "");
+            fetch(`${rootUrl}/api/hello`).catch(() => {});
+        }
+    }, []);
+
     // --------------------------------------------------
     // Handle input changes
     // --------------------------------------------------
@@ -348,24 +364,27 @@ const AuthForms = () => {
             {/* Google Sign-In Section */}
             {/* ------------------------------------------ */}
 
-            {import.meta.env.VITE_GOOGLE_CLIENT_ID && (
-                <>
-                    <div className="my-6 flex items-center gap-3">
-                        <div className="h-px flex-1 bg-[#e6eaf0]" />
+            <div className="my-6 flex items-center gap-3">
+                <div className="h-px flex-1 bg-[#e6eaf0]" />
 
-                        <span className="text-[12px] text-[#9aa5b1]">
-                            OR
-                        </span>
+                <span className="text-[12px] text-[#9aa5b1]">
+                    OR
+                </span>
 
-                        <div className="h-px flex-1 bg-[#e6eaf0]" />
-                    </div>
+                <div className="h-px flex-1 bg-[#e6eaf0]" />
+            </div>
 
-                    <div className="flex w-full justify-center">
-                        <GoogleLogin
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+                <div className="flex w-full justify-center">
+                    <GoogleLogin
                         onSuccess={async (credentialResponse) => {
                             setValidationError("");
+                            console.log("[GoogleOAuth] GIS onSuccess triggered", {
+                                hasCredential: Boolean(credentialResponse?.credential),
+                                selectBy: credentialResponse?.select_by,
+                            });
 
-                            if (!credentialResponse.credential) {
+                            if (!credentialResponse?.credential) {
                                 setValidationError(
                                     "Google did not return an authentication credential."
                                 );
@@ -386,8 +405,12 @@ const AuthForms = () => {
                             }
                         }}
                         onError={() => {
+                            console.error("[GoogleOAuth] GIS onError triggered", {
+                                origin: window.location.origin,
+                                clientIdConfigured: Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID),
+                            });
                             setValidationError(
-                                "Google authentication was cancelled or failed."
+                                `Google authentication was cancelled or blocked for origin ${window.location.origin}. Check Authorized JavaScript origins in Google Cloud Console.`
                             );
                         }}
                         theme="outline"
@@ -396,8 +419,11 @@ const AuthForms = () => {
                         text="continue_with"
                         width="380"
                     />
-                    </div>
-                </>
+                </div>
+            ) : (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-center text-[12px] text-amber-700">
+                    Google Sign-In unavailable: <code>VITE_GOOGLE_CLIENT_ID</code> is not configured in environment variables.
+                </div>
             )}
 
             {/* ------------------------------------------ */}

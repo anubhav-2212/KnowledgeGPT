@@ -19,16 +19,30 @@ const PORT = process.env.PORT || 5000;
 // Middleware
 const allowedOrigins = [
     "http://localhost:5173",
-    process.env.CLIENT_URL?.replace(/\/+$/, ""),
-].filter(Boolean);
+    "http://localhost:4173",
+    ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(",") : []),
+]
+    .map((o) => o.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
+const isAllowedOrigin = (origin) => {
+    if (!origin) return true;
+    const normalized = origin.replace(/\/+$/, "");
+    if (allowedOrigins.includes(normalized)) return true;
+    // Allow KnowledgeGPT Vercel production & preview deployments
+    if (/^https:\/\/knowledge-gpt[a-z0-9-]*\.vercel\.app$/i.test(normalized)) {
+        return true;
+    }
+    return false;
+};
 
 app.use(
     cors({
         origin: (origin, callback) => {
-            const normalizedOrigin = origin?.replace(/\/+$/, "");
-            if (!origin || allowedOrigins.includes(normalizedOrigin)) {
+            if (isAllowedOrigin(origin)) {
                 return callback(null, true);
             }
+            console.warn(`[CORS] Blocked origin: ${origin}. Allowed origins:`, allowedOrigins);
             return callback(new Error(`Origin ${origin} not allowed by CORS`));
         },
         credentials: true,

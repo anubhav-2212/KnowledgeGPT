@@ -125,6 +125,12 @@ export const getProfile = getMe;
 
 export const googleAuth = async (req, res) => {
     try {
+        console.log("[Auth][Google] Received /auth/google request", {
+            origin: req.headers?.origin,
+            hasCredential: Boolean(req.body?.credential),
+            hasGoogleClientId: Boolean(process.env.GOOGLE_CLIENT_ID),
+        });
+
         const { credential } = req.body || {};
         if (!credential) {
             return res.status(400).json({ error: "Google credential token is required." });
@@ -132,6 +138,7 @@ export const googleAuth = async (req, res) => {
 
         const googleConfig = getGoogleClient();
         if (!googleConfig) {
+            console.error("[Auth][Google] Missing GOOGLE_CLIENT_ID env var on server.");
             return res.status(500).json({ error: "Google OAuth is not configured on the server." });
         }
 
@@ -143,11 +150,14 @@ export const googleAuth = async (req, res) => {
             });
             payload = ticket.getPayload();
         } catch (verifyErr) {
-            console.warn("Google token verification failed:", verifyErr.message);
-            return res.status(401).json({ error: "Invalid or expired Google credential." });
+            console.error("[Auth][Google] verifyIdToken failed:", verifyErr.message);
+            return res.status(401).json({
+                error: `Invalid or expired Google credential: ${verifyErr.message}`,
+            });
         }
 
         if (!payload?.email) {
+            console.error("[Auth][Google] Missing email in verified payload");
             return res.status(400).json({ error: "Invalid Google token payload." });
         }
 
@@ -172,9 +182,10 @@ export const googleAuth = async (req, res) => {
             });
         }
 
+        console.log("[Auth][Google] Authenticated user:", user._id.toString());
         return sendAuthSuccess(res, 200, "Google login successful", user);
     } catch (error) {
-        console.error("Google Auth error:", error);
+        console.error("[Auth][Google] Unexpected error:", error);
         return res.status(500).json({ error: error.message || "Failed to authenticate with Google." });
     }
 };
